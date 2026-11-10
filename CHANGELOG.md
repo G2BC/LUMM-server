@@ -1,3 +1,10 @@
+## [1.47.2](https://github.com/G2BC/LUMM-server/compare/v1.47.1...v1.47.2) (2026-11-10)
+
+
+### Bug Fixes
+
+* update Node.js version from 20 to 22 in release.yml ([8fd56b2](https://github.com/G2BC/LUMM-server/commit/8fd56b20cd962c958d98d5cbcddab0620b3fa04f))
+
 ## [1.47.1](https://github.com/G2BC/LUMM-server/compare/v1.47.0...v1.47.1) (2026-05-22)
 
 
