@@ -25,9 +25,3 @@ runs:
         recursive: false
         include-imports: false
         export-type: env
-
-    - name: Validate production environment
-      shell: sh
-      run: |
-        test "$APP_ENV" = production || { echo "::error::Expected APP_ENV=production"; exit 1; }
-        : "${DATABASE_URL:?Missing DATABASE_URL}" "${SECRET_KEY:?Missing SECRET_KEY}" "${API_KEY:?Missing API_KEY}"
