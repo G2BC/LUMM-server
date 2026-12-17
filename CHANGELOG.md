@@ -1,3 +1,15 @@
+# [1.48.0](https://github.com/G2BC/LUMM-server/compare/v1.47.2...v1.48.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* update PyJWT, urllib3, Mako and certifi to address Trivy findings ([4e30eab](https://github.com/G2BC/LUMM-server/commit/4e30eabf72a558eb6c70e66316623a7d65c5646d))
+
+
+### Features
+
+* replace dotenv Vault with Infisical for development and production ([f88ff8a](https://github.com/G2BC/LUMM-server/commit/f88ff8accdf9f32de72dbae96b440d28d576118f))
+
 ## [1.47.2](https://github.com/G2BC/LUMM-server/compare/v1.47.1...v1.47.2) (2026-11-10)
 
 
