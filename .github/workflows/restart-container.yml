@@ -2,17 +2,34 @@ name: Restart Container
 
 on:
   workflow_dispatch:
+    inputs:
+      refresh:
+        description: Agrupar alterações do Infisical
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   id-token: write
 
-concurrency:
-  group: restart-container-api
-  cancel-in-progress: false
-
 jobs:
+  debounce:
+    if: inputs.refresh && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: infisical-api-debounce
+      cancel-in-progress: true
+    steps:
+      - run: sleep 30
+
   restart:
+    needs: debounce
+    if: >-
+      !cancelled() && (!inputs.refresh || needs.debounce.result == 'success')
+    concurrency:
+      group: production-api
+      queue: max
     name: Restart container on self-hosted runner
     runs-on: self-hosted
     environment: production
@@ -50,8 +67,14 @@ jobs:
         run: |
           git config --global --add safe.directory "$APP_DIR"
           IMAGE_TAG="$(git describe --tags --exact-match HEAD)"
+          IMAGE_REPO="${APP_IMAGE:-ghcr.io/g2bc/lumm-server}"
+          running=$(docker inspect --format '{{.Config.Image}}' lumm-server)
+          if [[ "$running" != "$IMAGE_REPO:$IMAGE_TAG" ]]; then
+            echo "::error::Running image does not match APP_DIR. Check the last deploy."
+            exit 1
+          fi
           export IMAGE_TAG
-          docker compose up -d --force-recreate --no-deps --wait --wait-timeout 120 "$SERVICE"
+          docker compose up -d --pull never --force-recreate --no-deps --wait --wait-timeout 120 "$SERVICE"
 
       - name: Show service status
         working-directory: ${{ env.APP_DIR }}

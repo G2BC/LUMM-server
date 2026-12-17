@@ -20,6 +20,9 @@ permissions:
 jobs:
   deploy:
     name: Deploy on self-hosted runner
+    concurrency:
+      group: production-api
+      queue: max
     runs-on: self-hosted
     environment: production
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}

@@ -96,7 +96,16 @@ O deploy, o reinício, o snapshot e as sincronizações usam a ação local
    `prod`. Faça o primeiro deploy com uma tag que contenha a integração.
 
 Para atualizar as variáveis da API após uma rotação, execute **Restart Container**.
-O workflow recria o serviço usando a tag do checkout em `APP_DIR`.
+O workflow verifica se a tag de `APP_DIR` corresponde à imagem do container e
+recria o serviço com a imagem local. O reinício manual é imediato por padrão.
+
+Para automatizar, configure o Make para validar a assinatura do webhook do
+Infisical e filtrar `secrets.modified` na raiz de `prod` do projeto `LUMM-server`.
+Envie `{"ref":"main","inputs":{"refresh":true}}` por POST para
+`/repos/G2BC/LUMM-server/actions/workflows/restart-container.yml/dispatches`
+na API do GitHub. Cada evento reinicia uma espera de 30 segundos. Os reinícios
+e deploys em produção entram na mesma fila.
+
 Ao incluir uma variável da API, atualize `.env.example` e a seção
 `services.api.environment` nos dois arquivos Compose.
 
