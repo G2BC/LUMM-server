@@ -84,18 +84,39 @@ jobs:
             -f json -o artifacts/trivy-config.json || echo '{}' > artifacts/trivy-config.json
 
       - name: Calculate EPV
+        id: epv
         run: |
           mkdir -p artifacts
-          C=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' artifacts/trivy-image.json)
-          H=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="HIGH")] | length' artifacts/trivy-image.json)
-          M=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="MEDIUM")] | length' artifacts/trivy-image.json)
-          L=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="LOW")] | length' artifacts/trivy-image.json)
+
+          counts=$(jq -er '
+            reduce .Results[].Vulnerabilities[]?.Severity as $severity
+              ({CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0}; .[$severity] += 1)
+            | [.CRITICAL, .HIGH, .MEDIUM, .LOW] | @tsv
+          ' artifacts/trivy-image.json)
+          read -r C H M L <<< "$counts"
+
+          # Match the findings plotted by scripts/plot_epv.py across all three scans.
+          has_findings=$(jq -s '
+            any(.[].Results[]? | (.Vulnerabilities[]?, .Misconfigurations[]?);
+              .Severity | IN("CRITICAL", "HIGH", "MEDIUM", "LOW"))
+          ' artifacts/trivy-{image,fs,config}.json)
+          {
+            echo "critical=$C"
+            echo "high=$H"
+            echo "medium=$M"
+            echo "low=$L"
+            echo "has_findings=$has_findings"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Detected failures - CRITICAL: $C, HIGH: $H, MEDIUM: $M, LOW: $L"
+
           EPV=$(echo "scale=2; (1.0*$C) + (0.75*$H) + (0.5*$M) + (0.25*$L)" | bc)
           echo "$EPV" > artifacts/epv.txt
           if [ ! -f artifacts/epv.csv ]; then echo 'date,commit,epv' > artifacts/epv.csv; fi
           printf '%s,%s,%s\n' "$(date +%F)" "${GITHUB_SHA::7}" "$EPV" >> artifacts/epv.csv
 
       - name: Generate EPV graph
+        if: steps.epv.outputs.has_findings == 'true'
         run: |
           uv run --with matplotlib --with pandas --with seaborn python scripts/plot_epv.py
 
@@ -104,11 +125,6 @@ jobs:
           EPV=$(< artifacts/epv.txt)
           echo "🔎 EPV detected: $EPV (threshold: $EPV_THRESHOLD)"
           RESULT=$(echo "$EPV >= $EPV_THRESHOLD" | bc)
-
-          C=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' artifacts/trivy-image.json)
-          H=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="HIGH")] | length' artifacts/trivy-image.json)
-          M=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="MEDIUM")] | length' artifacts/trivy-image.json)
-          L=$(jq '[.Results[].Vulnerabilities[]? | select(.Severity=="LOW")] | length' artifacts/trivy-image.json)
 
           echo "### 🔐 Security Scan Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -129,6 +145,10 @@ jobs:
             echo "- ✅ **Approved**: EPV below threshold" >> $GITHUB_STEP_SUMMARY
           fi
         env:
+          C: ${{ steps.epv.outputs.critical }}
+          H: ${{ steps.epv.outputs.high }}
+          M: ${{ steps.epv.outputs.medium }}
+          L: ${{ steps.epv.outputs.low }}
           EPV_THRESHOLD: ${{ vars.EPV_THRESHOLD || 5 }}
 
       - name: Upload artifacts
