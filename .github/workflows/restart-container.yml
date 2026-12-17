@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: restart-container-api
@@ -14,13 +15,20 @@ jobs:
   restart:
     name: Restart container on self-hosted runner
     runs-on: self-hosted
+    environment: production
 
     env:
       APP_DIR: ${{ vars.APP_DIR }}
-      DOTENV_KEY: ${{ secrets.DOTENV_KEY }}
+      APP_IMAGE: ${{ vars.APP_IMAGE }}
       SERVICE: api
+      COMPOSE_DISABLE_ENV_FILE: "1"
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
       - name: Validate inputs
         run: |
           if [ -z "$APP_DIR" ]; then
@@ -30,13 +38,17 @@ jobs:
 
           echo "Restarting service: $SERVICE"
 
+      - uses: ./.github/actions/load-production
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+
       - name: Restart service
         working-directory: ${{ env.APP_DIR }}
         run: |
           git config --global --add safe.directory "$APP_DIR"
-          docker compose ps "$SERVICE"
-          docker compose restart "$SERVICE"
-          docker compose up -d --no-deps --wait --wait-timeout 120 "$SERVICE"
+          IMAGE_TAG="$(git describe --tags --exact-match HEAD)"
+          export IMAGE_TAG
+          docker compose up -d --force-recreate --no-deps --wait --wait-timeout 120 "$SERVICE"
 
       - name: Show service status
         working-directory: ${{ env.APP_DIR }}

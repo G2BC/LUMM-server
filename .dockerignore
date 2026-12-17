@@ -1,8 +1,6 @@
 .git
 .gitignore
 __pycache__/
-.env
-.env.me
 *.pyc
 *.pyo
 *.pyd
@@ -17,5 +15,4 @@ __pycache__/
 
 .env*
 .flaskenv*
-!.env.project
-!.env.vault
+.infisical.yaml

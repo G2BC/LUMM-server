@@ -1,8 +1,6 @@
 __pycache__/
 *.pyc
 .venv/
-.env
-.env.me
 
 .DS_Store
 .ruff_cache/
@@ -13,5 +11,4 @@ docker/dev/minio/policies/*
 
 .env*
 .flaskenv*
-!.env.project
-!.env.vault
+!.env.example

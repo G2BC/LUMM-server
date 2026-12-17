@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: snapshot-db
@@ -20,12 +21,12 @@ concurrency:
 jobs:
   snapshot:
     runs-on: self-hosted
+    environment: production
     container:
       image: python:3.12-slim
       options: --network lumm-ci
     timeout-minutes: 30
     env:
-      DOTENV_KEY: ${{ secrets.DOTENV_KEY }}
       LUMM_DB_VERSION: ${{ inputs.version }}
       APP_ENV: production
       UV_LINK_MODE: copy
@@ -38,6 +39,10 @@ jobs:
         run: |
           pip install -q --user uv
           ~/.local/bin/uv sync --frozen --no-dev
+
+      - uses: ./.github/actions/load-production
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
 
       - name: Run snapshot script
         run: ~/.local/bin/uv run python scripts/snapshot_db.py
