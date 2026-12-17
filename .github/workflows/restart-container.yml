@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          # Keep checkout cleanup away from the shared self-hosted workspace.
+          path: workflow-source
           sparse-checkout: .github/actions
 
       - name: Validate inputs
@@ -38,11 +40,12 @@ jobs:
 
           echo "Restarting service: $SERVICE"
 
-      - uses: ./.github/actions/load-production
+      - uses: ./workflow-source/.github/actions/load-production
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
 
       - name: Restart service
+        id: rollout
         working-directory: ${{ env.APP_DIR }}
         run: |
           git config --global --add safe.directory "$APP_DIR"
@@ -55,8 +58,7 @@ jobs:
         run: docker compose ps "$SERVICE"
 
       - name: Show logs on failure
-        if: failure()
-        working-directory: ${{ env.APP_DIR }}
+        if: failure() && (steps.rollout.outcome == 'failure' || steps.rollout.outcome == 'success')
         run: |
-          docker compose ps "$SERVICE" || true
-          docker compose logs --tail=200 "$SERVICE" || true
+          docker ps -a --filter 'name=^/lumm-server$' || true
+          docker logs --tail=200 lumm-server || true
