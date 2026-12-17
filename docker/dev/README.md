@@ -10,13 +10,14 @@ Este ambiente sobe:
 
 ## Fluxo rápido (passo a passo)
 
-1. Copie o arquivo de ambiente:
+1. Para usar o arquivo local, copie `.env.example` para `.env` se necessário e
+   preencha as variáveis de infraestrutura. Para usar o Infisical, execute
+   `infisical login` e selecione G2BC no Infisical Cloud (US).
 
-```bash
-cp .env.example .env
-```
-
-2. Preencha no `.env` as variáveis.
+2. Escolha o mesmo modo para todos os passos. Com o Infisical, use
+   `make up:infisical` e `make down:infisical`. Nos comandos Docker abaixo,
+   substitua `docker compose` por
+   `infisical run --env=dev --path=/ -- docker compose --env-file /dev/null`.
 
 3. Garanta o arquivo de policy do MinIO:
 
@@ -31,13 +32,13 @@ cp .env.example .env
 5. Valide o compose (pega erro de env faltando antes de subir):
 
 ```bash
-docker compose -f docker-compose.dev.yml config
+docker compose -f docker-compose.dev.yml config --quiet
 ```
 
 6. Suba a stack:
 
 ```bash
-docker compose -f docker-compose.dev.yml up --build
+make up
 ```
 
 7. Valide rapidamente:
@@ -46,6 +47,8 @@ docker compose -f docker-compose.dev.yml up --build
 docker compose -f docker-compose.dev.yml ps
 curl http://localhost:4000/health
 ```
+
+Use `make down` para encerrar os serviços mantendo os volumes.
 
 ## Restore do banco (como funciona)
 
@@ -56,7 +59,7 @@ Para forçar restore novamente (apaga dados atuais do Docker local):
 
 ```bash
 docker compose -f docker-compose.dev.yml down -v
-docker compose -f docker-compose.dev.yml up --build
+make up
 ```
 
 ## Erros comuns

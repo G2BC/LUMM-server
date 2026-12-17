@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: sync-inaturalist
@@ -20,12 +21,12 @@ concurrency:
 jobs:
   sync:
     runs-on: self-hosted
+    environment: production
     container:
       image: python:3.12-slim
       options: --network lumm-ci
     timeout-minutes: 60
     env:
-      DOTENV_KEY: ${{ secrets.DOTENV_KEY }}
       APP_ENV: production
       PYTHONUNBUFFERED: "1"
       UV_LINK_MODE: copy
@@ -39,6 +40,10 @@ jobs:
         run: |
           pip install -q --user uv
           ~/.local/bin/uv sync --frozen --no-dev
+
+      - uses: ./.github/actions/load-production
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
 
       - name: Run sync script
         run: ~/.local/bin/uv run python scripts/sync_inaturalist.py

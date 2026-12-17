@@ -3,8 +3,21 @@
 ## Requisitos
 
 - Python 3.12
+- Make para os atalhos locais
 - uv (https://docs.astral.sh/uv/getting-started/installation/)
 - Docker + Docker Compose (para ambiente completo com API, DB, Redis e MinIO)
+
+### Acesso ao Infisical
+
+Os atalhos com `:infisical` exigem os seguintes pré-requisitos.
+
+- [CLI do Infisical](https://infisical.com/docs/cli/overview) instalada.
+- Acesso à organização **G2BC** no Infisical Cloud (US).
+- Permissão para ler os segredos da raiz (`/`) do ambiente `dev` no projeto `LUMM-server`.
+
+Se ainda não tiver acesso, peça à equipe responsável pela G2BC um convite para
+a organização e a permissão de leitura no projeto. Para trabalhar com o `.env`
+local, você pode pular essa configuração.
 
 ## Setup local (sem Docker)
 
@@ -28,27 +41,28 @@ source .venv/bin/activate       # Linux/macOS
 .venv\Scripts\activate          # Windows
 ```
 
-### 4. Configurar variáveis de ambiente
+### 4. Escolher a origem das variáveis
 
-```bash
-cp .env.example .env
-```
+Por padrão, os atalhos leem o arquivo `.env` da raiz. Se ele ainda não existir,
+copie `.env.example` para `.env` e preencha os valores locais, incluindo `DATABASE_URL`.
 
-Em produção, as variáveis são gerenciadas pelo dashboard do Dotenv Vault. O servidor
-não usa `.env`; o deploy via GitHub Actions usa o `.env.vault` versionado no repositório
-e a secret `DOTENV_KEY` cadastrada em `Settings > Secrets and variables > Actions`.
+Para usar o Infisical, execute `infisical login` e escolha Infisical Cloud (US)
+e a organização G2BC. O arquivo `.infisical.yaml` vincula a CLI ao projeto
+`LUMM-server`. Os atalhos com `:infisical` usam a raiz de `dev` e ignoram o arquivo `.env`.
 
-### 5. Executar migrações
+### 5. Aplicar migrações e iniciar a API
 
-```bash
-uv run flask db upgrade
-```
+Com o banco disponível, escolha uma coluna e execute os comandos na raiz do repositório.
 
-### 6. Rodar servidor em desenvolvimento
+| Operação | Arquivo local | Infisical |
+| --- | --- | --- |
+| Aplicar migrações | `make migrate` | `make migrate:infisical` |
+| Iniciar a API | `make dev` | `make dev:infisical` |
+| Subir o Docker | `make up` | `make up:infisical` |
+| Encerrar o Docker | `make down` | `make down:infisical` |
 
-```bash
-uv run flask run --host=0.0.0.0 --port=4000
-```
+Para criar uma migração com o arquivo local, use
+`uv run --env-file .env flask db migrate -m "mensagem"`.
 
 ## Setup com Docker (recomendado para desenvolvimento)
 
@@ -59,28 +73,32 @@ Para subir ambiente completo com restore de banco e bootstrap de MinIO, siga:
 ## Dev Container (VS Code/Cursor)
 
 1. Siga primeiro o setup de Docker em [docker/dev/README.md](docker/dev/README.md) (incluindo `app-policy.json` e `backup.dump`).
-2. Abra o projeto no editor e execute: `Dev Containers: Reopen in Container`.
+2. Abra o projeto normalmente para usar o `.env`. Para usar o Infisical, feche o editor e abra o projeto com `infisical run --env=dev --path=/ -- code .` para que o Compose herde as variáveis. Execute `Dev Containers: Reopen in Container`.
 3. Na primeira criação do container, o comando `uv sync --dev` roda automaticamente.
 
-## Comandos úteis (local)
+## Produção
 
-### Criar nova migration
+O deploy, o reinício, o snapshot e as sincronizações usam a ação local
+[`load-production`](.github/actions/load-production/action.yml). Ela autentica por
+[OIDC](https://infisical.com/docs/integrations/cicd/githubactions) e injeta a raiz de
+`prod` no ambiente do job. O build da imagem não requer segredos.
 
-```bash
-uv run flask db migrate -m "mensagem"
-```
+1. No GitHub, crie o ambiente `production` e restrinja os deployments à branch
+   `main` e às tags de release confiáveis.
+2. No Infisical, conceda à Machine Identity do servidor leitura apenas da raiz
+   de `prod` em `LUMM-server`. Configure o OIDC do GitHub com estes valores.
+   - Discovery URL e issuer — `https://token.actions.githubusercontent.com`
+   - Audience — `https://github.com/G2BC`
+   - Subject — `repo:G2BC/LUMM-server:environment:production`
+3. Em **Settings → Environments → production → Environment variables**, salve
+   o ID da identidade em `INFISICAL_IDENTITY_ID`.
+4. Confirme `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY` e `API_KEY` em
+   `prod`. Faça o primeiro deploy com uma tag que contenha a integração.
 
-### Aplicar migrations
-
-```bash
-uv run flask db upgrade
-```
-
-### Desativar o ambiente virtual
-
-```bash
-deactivate
-```
+Para atualizar as variáveis da API após uma rotação, execute **Restart Container**.
+O workflow recria o serviço usando a tag do checkout em `APP_DIR`.
+Ao incluir uma variável da API, atualize `.env.example` e a seção
+`services.api.environment` nos dois arquivos Compose.
 
 ### ⚠️ Mantenha as regras de Lint e Formatação
 

@@ -1,0 +1,27 @@
+name: Load production secrets
+description: Load the LUMM-server environment from Infisical via GitHub OIDC
+inputs:
+  identity-id:
+    description: Infisical Machine Identity ID
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check Infisical configuration
+      if: ${{ !inputs.identity-id }}
+      shell: sh
+      run: |
+        echo "::error::Configure INFISICAL_IDENTITY_ID in the production environment."
+        exit 1
+
+    - uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+      with:
+        method: oidc
+        identity-id: ${{ inputs.identity-id }}
+        domain: https://app.infisical.com
+        project-id: 0950dd6a-14a6-4f27-8559-17b3bbe23ea3
+        env-slug: prod
+        secret-path: /
+        recursive: false
+        include-imports: false
+        export-type: env
