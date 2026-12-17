@@ -1,3 +1,10 @@
+# [1.49.0](https://github.com/G2BC/LUMM-server/compare/v1.48.1...v1.49.0) (2026-12-17)
+
+
+### Features
+
+* refresh production configuration from Infisical via Make ([3b889c9](https://github.com/G2BC/LUMM-server/commit/3b889c97798262955dd0c53988ef5ec70ef5770d))
+
 ## [1.48.1](https://github.com/G2BC/LUMM-server/compare/v1.48.0...v1.48.1) (2026-12-17)
 
 
