@@ -1,3 +1,10 @@
+## [1.48.1](https://github.com/G2BC/LUMM-server/compare/v1.48.0...v1.48.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* isolate deployment checkout and avoid stale Compose diagnostics ([d7c9541](https://github.com/G2BC/LUMM-server/commit/d7c9541ec175c8f58a985b1b15955bbd183f6a7e))
+
 # [1.48.0](https://github.com/G2BC/LUMM-server/compare/v1.47.2...v1.48.0) (2026-12-17)
 
 
