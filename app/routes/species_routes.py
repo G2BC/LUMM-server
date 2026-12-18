@@ -2,6 +2,7 @@ import json
 
 from flask import Response, current_app, request
 from flask.views import MethodView
+from flask_jwt_extended import jwt_required
 from flask_smorest import Blueprint
 
 from app.exceptions import AppError, AppRuntimeError
@@ -31,6 +32,7 @@ from app.schemas.species_schemas import (
 )
 from app.services.cache_service import CacheService
 from app.services.ncbi_service import NCBIService
+from app.services.species_export_service import SpeciesExportService
 from app.services.species_photo_service import SpeciesPhotoService
 from app.services.species_reference_service import SpeciesReferenceService
 from app.services.species_service import SpeciesService
@@ -45,6 +47,8 @@ admin_specie_bp = Blueprint(
     "admin_species",
     "admin_species",
 )
+
+_DASHBOARD_LANGS = {"pt", "en"}
 
 
 def _parse_optional_bool_query(name: str) -> bool | None:
@@ -147,6 +151,30 @@ class SpeciesDistributionsSelect(MethodView):
     @specie_bp.response(200, DistributionSchema(many=True))
     def get(self):
         return SpeciesService.distributions_select()
+
+
+@specie_bp.route("/dashboard")
+class SpeciesDashboard(MethodView):
+    @jwt_required()
+    @specie_bp.response(200)
+    @specie_bp.alt_response(400, description="Parâmetros inválidos")
+    @specie_bp.alt_response(401, description="Não autenticado")
+    @specie_bp.alt_response(403, description="Troca de senha obrigatória")
+    def get(self):
+        """Current data of the visible species, in the JSON snapshot format (no cache)."""
+        lang = request.args.get("lang", type=str)
+        if lang not in _DASHBOARD_LANGS:
+            return bilingual_response(
+                400,
+                "`lang` deve ser um dos valores: en, pt",
+                "`lang` must be one of: en, pt",
+            )
+
+        payload = SpeciesExportService.build_dashboard_payload(lang)
+        # Own Response: Flask's JSON provider would sort keys and escape non-ASCII characters.
+        return Response(
+            json.dumps(payload, ensure_ascii=False), status=200, mimetype="application/json"
+        )
 
 
 @specie_bp.route("/<int:species_id>")
